@@ -13,6 +13,8 @@ struct TopView: View {
     @StateObject private var viewModel = TopViewModel(apiService: APIService(), localQuotesService: LocalQuotesService())
     @EnvironmentObject var sharedVars: SharedVarsBetweenTabs
     @State private var copiedQuoteID: Int? = nil
+    /// Rows fade in one after another when the tab opens or a category loads
+    @StateObject private var entrance = EntranceController()
     
     var body: some View {
         NavigationStack {
@@ -29,6 +31,10 @@ struct TopView: View {
             }
             .modifier(MainScreenBackgroundStyling())
             .toolbar(.hidden, for: .navigationBar)
+            .modifier(ReplayEntranceOnTabOpen(entrance: entrance))
+            .onChange(of: viewModel.isLoading) { isLoading in
+                if !isLoading { entrance.replay() }
+            }
             .onAppear {
                 sharedVars.reloadFromDefaults()
                 viewModel.loadLikedQuotes()
@@ -57,6 +63,7 @@ extension TopView {
                 LazyVStack(spacing: 14) {
                     ForEach(Array(viewModel.topQuotes.enumerated()), id: \.element.id) { index, quote in
                         leaderboardQuoteRow(quote: quote, rank: index + 1)
+                            .modifier(StaggeredEntrance(entrance: entrance, index: index))
                     }
                 }
                 .padding(.horizontal, AppMetrics.screenPadding)

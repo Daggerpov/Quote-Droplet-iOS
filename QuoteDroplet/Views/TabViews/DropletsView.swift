@@ -15,6 +15,12 @@ struct DropletsView: View {
     )
 
     @EnvironmentObject var sharedVars: SharedVarsBetweenTabs
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Cards fade in one after another when the screen or a page opens
+    @StateObject private var entrance = EntranceController()
+    /// Which side the next Feed/Saved/Custom page slides in from
+    @State private var pageEdge: Edge = .trailing
 
     @AppStorage("quoteCategory", store: UserDefaults(suiteName: "group.selectedSettings"))
     private var quoteCategory: QuoteCategory = .all
@@ -30,10 +36,22 @@ struct DropletsView: View {
             VStack(spacing: 14) {
                 HeaderView(title: "Droplets", subtitle: Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                 topNavBar
-                quotesListView
+                // ZStack so the outgoing and incoming pages overlap while they swap
+                ZStack {
+                    quotesListView
+                        .id(viewModel.selected)
+                        .transition(pageTransition)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .clipped()
             }
             .modifier(MainScreenBackgroundStyling())
             .toolbar(.hidden, for: .navigationBar)
+            .modifier(ReplayEntranceOnTabOpen(entrance: entrance))
+            .onChange(of: viewModel.getPageSpecificQuotes().isEmpty) { isEmpty in
+                // The feed loads after the page opens; run the entrance when its quotes arrive
+                if !isEmpty { entrance.replay() }
+            }
             .onAppear {
                 // Fetch initial quotes when the view appears
                 viewModel.loadInitialQuotes()
@@ -51,9 +69,9 @@ struct DropletsView: View {
                     guard abs(value.translation.height) <= 30,
                           let index = Self.pageOrder.firstIndex(of: viewModel.selected) else { return }
                     if value.translation.width < 0, index + 1 < Self.pageOrder.count { // left swipe
-                        viewModel.setSelected(newValue: Self.pageOrder[index + 1])
+                        selectPage(Self.pageOrder[index + 1])
                     } else if value.translation.width > 0, index > 0 { // right swipe
-                        viewModel.setSelected(newValue: Self.pageOrder[index - 1])
+                        selectPage(Self.pageOrder[index - 1])
                     }
                 }
             )
@@ -90,10 +108,37 @@ struct DropletsView_Previews: PreviewProvider {
 
 @available(iOS 16.0, *)
 extension DropletsView {
+    /// The new page slides in from the side of the page you moved to while the old one fades out,
+    /// like turning a page. Reduce Motion swaps them with a plain crossfade.
+    private var pageTransition: AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .asymmetric(
+                insertion: .move(edge: pageEdge).combined(with: .opacity),
+                removal: .opacity
+            )
+    }
+
+    private var pageAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.9)
+    }
+
+    /// Switches Feed/Saved/Custom from the pill or a swipe, animating the page change.
+    private func selectPage(_ page: SelectedPage) {
+        guard page != viewModel.selected,
+              let from = Self.pageOrder.firstIndex(of: viewModel.selected),
+              let to = Self.pageOrder.firstIndex(of: page) else { return }
+        pageEdge = to > from ? .trailing : .leading
+        entrance.replay()
+        withAnimation(pageAnimation) {
+            viewModel.setSelected(newValue: page)
+        }
+    }
+
     private var topNavBar: some View {
         PillSegmentedControl(
             options: [(SelectedPage.feed, "Feed"), (SelectedPage.saved, "Saved"), (SelectedPage.custom, "Custom")],
-            selection: $viewModel.selected
+            selection: Binding(get: { viewModel.selected }, set: { selectPage($0) })
         )
         .padding(.horizontal, AppMetrics.screenPadding)
         .onChange(of: viewModel.selected) { newValue in
@@ -140,28 +185,33 @@ extension DropletsView {
                             emptyState(icon: "bookmark", title: "Nothing saved yet",
                                        message: "Tap the bookmark on any quote in your feed to keep it here.")
                                 .padding(.top, 24)
+                                .modifier(StaggeredEntrance(entrance: entrance))
                         case .custom:
                             emptyState(icon: "quote.bubble", title: "Your own quotes",
                                        message: "Add quotes you wrote, heard from someone, or can't find in the app. They stay on this device, and your widget and notifications can show them.")
+                                .modifier(StaggeredEntrance(entrance: entrance))
                     }
                 } else {
-                    ForEach(viewModel.getPageSpecificQuotes()) { quote in
-                        if quote.isCustom {
-                            SingleQuoteView(
-                                quote: quote,
-                                from: .standardView,
-                                onEdit: { editorTarget = .edit(quote) },
-                                onDelete: { quoteToDelete = quote }
-                            )
-                        } else {
-                            SingleQuoteView(
-                                quote: quote,
-                                from: .standardView,
-                                onBookmarkRemoved: viewModel.selected == .saved ? {
-                                    viewModel.removeSavedQuote(quote)
-                                } : nil
-                            )
+                    ForEach(Array(viewModel.getPageSpecificQuotes().enumerated()), id: \.element.id) { index, quote in
+                        Group {
+                            if quote.isCustom {
+                                SingleQuoteView(
+                                    quote: quote,
+                                    from: .standardView,
+                                    onEdit: { editorTarget = .edit(quote) },
+                                    onDelete: { quoteToDelete = quote }
+                                )
+                            } else {
+                                SingleQuoteView(
+                                    quote: quote,
+                                    from: .standardView,
+                                    onBookmarkRemoved: viewModel.selected == .saved ? {
+                                        viewModel.removeSavedQuote(quote)
+                                    } : nil
+                                )
+                            }
                         }
+                        .modifier(StaggeredEntrance(entrance: entrance, index: index))
                     }
                 }
 
