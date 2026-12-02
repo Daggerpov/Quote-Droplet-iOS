@@ -426,3 +426,141 @@ struct PaletteFormRowStyling: ViewModifier {
         content.listRowBackground(sharedVars.palette.card)
     }
 }
+
+// MARK: - Motion
+
+/// Drives the cards on one screen fading and rising in one after another. The screen owns one
+/// (`@StateObject`), calls `replay()` when its tab opens or its list first fills, and each card uses
+/// `.modifier(StaggeredEntrance(entrance:index:))`. Cards that appear later (scrolling, loading more) just show.
+final class EntranceController: ObservableObject {
+    /// Bumped by `replay()` so cards already on screen run the entrance again.
+    @Published private(set) var generation = 0
+    private var start = Date()
+    /// Smallest list index among the cards entering now, so the topmost visible card goes first
+    private var firstIndex = Int.max
+
+    /// How long after a replay new cards still join the entrance.
+    static let window: TimeInterval = 0.8
+    static let step: Double = 0.055
+    static let maxSteps = 7
+
+    func replay() {
+        start = Date()
+        firstIndex = Int.max
+        generation += 1
+    }
+
+    var isEntering: Bool { Date().timeIntervalSince(start) < Self.window }
+
+    /// Cards call this right away, then ask for `delay(for:)` a turn later, once every card has registered.
+    func register(index: Int) {
+        if isEntering { firstIndex = min(firstIndex, index) }
+    }
+
+    /// Delay before the card at `index` enters (top to bottom), or nil once the entrance is over.
+    func delay(for index: Int) -> Double? {
+        guard isEntering else { return nil }
+        let position = firstIndex == Int.max ? index : max(0, index - firstIndex)
+        return Double(min(position, Self.maxSteps)) * Self.step
+    }
+}
+
+/// One card's part of the staggered entrance (see `EntranceController`); `index` is its position in
+/// the list. With Reduce Motion on, cards only fade, all at once, without moving.
+struct StaggeredEntrance: ViewModifier {
+    @ObservedObject var entrance: EntranceController
+    var index: Int = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shownGeneration: Int? = nil
+
+    func body(content: Content) -> some View {
+        let shown = shownGeneration == entrance.generation
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 18)
+            .onAppear {
+                // Wait a turn so a replay triggered by the same update (list just filled) counts
+                if shownGeneration == nil {
+                    entrance.register(index: index)
+                    DispatchQueue.main.async { enter() }
+                }
+            }
+            .onChange(of: entrance.generation) { _ in
+                entrance.register(index: index)
+                DispatchQueue.main.async { enter() }
+            }
+    }
+
+    private func enter() {
+        let generation = entrance.generation
+        guard shownGeneration != generation else { return }
+        guard let delay = entrance.delay(for: index) else {
+            shownGeneration = generation
+            return
+        }
+        let animation: Animation = reduceMotion
+            ? .easeOut(duration: 0.2)
+            : .spring(response: 0.45, dampingFraction: 0.86).delay(delay)
+        withAnimation(animation) { shownGeneration = generation }
+    }
+}
+
+/// Which way the last tab switch went (+1 = to a tab further right), and a count of how many times
+/// this screen's tab has been opened, so screens can replay their entrance.
+private struct TabEntranceDirectionKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+private struct TabOpenCountKey: EnvironmentKey { static let defaultValue = 0 }
+
+extension EnvironmentValues {
+    var tabEntranceDirection: CGFloat {
+        get { self[TabEntranceDirectionKey.self] }
+        set { self[TabEntranceDirectionKey.self] = newValue }
+    }
+    var tabOpenCount: Int {
+        get { self[TabOpenCountKey.self] }
+        set { self[TabOpenCountKey.self] = newValue }
+    }
+}
+
+/// Wraps each tab's screen: when the tab is opened its content slides a little in from the side it
+/// came from (like turning a page) and fades in over the same palette background, so the background
+/// never flashes. Reduce Motion keeps only a short fade.
+@available(iOS 16.0, *)
+struct TabEntrance: ViewModifier {
+    let isActive: Bool
+    @EnvironmentObject var sharedVars: SharedVarsBetweenTabs
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabEntranceDirection) private var direction
+    @State private var shown = false
+    @State private var openCount = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.tabOpenCount, openCount)
+            .opacity(shown ? 1 : 0)
+            .offset(x: shown || reduceMotion ? 0 : 36 * direction)
+            .background(sharedVars.palette.backgroundGradient.ignoresSafeArea())
+            .onAppear { if isActive { open() } }
+            .onChange(of: isActive) { active in
+                if active { open() } else { shown = false }
+            }
+    }
+
+    private func open() {
+        openCount += 1
+        withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.4, dampingFraction: 0.9)) {
+            shown = true
+        }
+    }
+}
+
+/// Replays a screen's card entrance each time its tab is opened again.
+struct ReplayEntranceOnTabOpen: ViewModifier {
+    let entrance: EntranceController
+    @Environment(\.tabOpenCount) private var tabOpenCount
+
+    func body(content: Content) -> some View {
+        content.onChange(of: tabOpenCount) { count in
+            if count > 1 { entrance.replay() }
+        }
+    }
+}

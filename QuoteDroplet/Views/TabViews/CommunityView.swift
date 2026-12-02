@@ -14,6 +14,8 @@ struct CommunityView: View {
         localQuotesService: LocalQuotesService(), apiService: APIService()
     )
     @EnvironmentObject var sharedVars: SharedVarsBetweenTabs
+    /// Sections and newest quotes fade in one after another when the tab opens
+    @StateObject private var entrance = EntranceController()
 
     var body: some View {
         NavigationStack {
@@ -22,6 +24,7 @@ struct CommunityView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         actionsSection
+                            .modifier(StaggeredEntrance(entrance: entrance))
                         quoteSection
                     }
                     .padding(.horizontal, AppMetrics.screenPadding)
@@ -31,6 +34,10 @@ struct CommunityView: View {
             }
             .modifier(MainScreenBackgroundStyling())
             .toolbar(.hidden, for: .navigationBar)
+            .modifier(ReplayEntranceOnTabOpen(entrance: entrance))
+            .onChange(of: viewModel.recentQuotes.isEmpty) { isEmpty in
+                if !isEmpty { entrance.replay() }
+            }
             .onAppear {
                 viewModel.getRecentQuotes()
                 sharedVars.reloadFromDefaults()
@@ -115,11 +122,15 @@ extension CommunityView {
                         }
                     }
                 } else {
-                    ForEach(viewModel.recentQuotes, id: \.id) { quote in
-                        communityQuoteRow(quote)
-                        if quote.id != viewModel.recentQuotes.last?.id {
-                            Rectangle().fill(palette.hairline).frame(height: 1)
+                    ForEach(Array(viewModel.recentQuotes.enumerated()), id: \.element.id) { index, quote in
+                        VStack(alignment: .leading, spacing: 0) {
+                            communityQuoteRow(quote)
+                            if quote.id != viewModel.recentQuotes.last?.id {
+                                Rectangle().fill(palette.hairline).frame(height: 1)
+                            }
                         }
+                        // After the "Submit a quote" card (index 0)
+                        .modifier(StaggeredEntrance(entrance: entrance, index: index + 1))
                     }
                 }
             }

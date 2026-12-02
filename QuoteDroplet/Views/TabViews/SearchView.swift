@@ -17,6 +17,8 @@ struct SearchView: View {
 
     @EnvironmentObject var sharedVars: SharedVarsBetweenTabs
     @FocusState private var isSearchFocused: Bool
+    /// Results and suggestions fade in one after another when the tab opens or new results arrive
+    @StateObject private var entrance = EntranceController()
 
     private let suggestions = ["Seneca", "courage", "Marcus Aurelius", "time", "kindness", "Maya Angelou"]
 
@@ -32,12 +34,13 @@ struct SearchView: View {
                 ScrollView(.vertical) {
                     LazyVStack(spacing: 16) {
                         if viewModel.searchText != "" {
-                            ForEach(viewModel.quotes) { quote in
+                            ForEach(Array(viewModel.quotes.enumerated()), id: \.element.id) { index, quote in
                                 SingleQuoteView(
                                     quote: quote,
                                     from: .standardView,
                                     searchText: viewModel.searchText
                                 )
+                                .modifier(StaggeredEntrance(entrance: entrance, index: index))
                             }
                         } else {
                             suggestionsView
@@ -50,6 +53,10 @@ struct SearchView: View {
             }
             .modifier(MainScreenBackgroundStyling())
             .toolbar(.hidden, for: .navigationBar)
+            .modifier(ReplayEntranceOnTabOpen(entrance: entrance))
+            .onChange(of: viewModel.quotes.map(\.id)) { ids in
+                if !ids.isEmpty { entrance.replay() }
+            }
             .onAppear() {
                 sharedVars.reloadFromDefaults()
             }
