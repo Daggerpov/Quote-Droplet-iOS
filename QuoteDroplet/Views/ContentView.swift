@@ -3,6 +3,7 @@ import SwiftUI
 @available(iOS 16, *)
 struct ContentView: View {
     @StateObject var sharedVars = SharedVarsBetweenTabs()
+    @ObservedObject private var notificationRouter = QuoteNotificationRouter.shared
     @State private var selectedTab: AppTab = .droplets
     /// +1 when the last switch went to a tab further right, -1 when it went left
     @State private var tabDirection: CGFloat = 1
@@ -63,6 +64,31 @@ struct ContentView: View {
         // Light palettes get the light system chrome (status bar, sheets, pickers), dark ones dark
         .preferredColorScheme(palette.colorScheme)
         .environmentObject(sharedVars)
+        // Tapping a quote notification opens that quote's page
+        .sheet(item: $notificationRouter.openQuote) { quote in
+            NotificationQuoteView(quote: quote)
+                .environmentObject(sharedVars)
+        }
+    }
+}
+
+/// Carries the quote from a tapped notification to the UI (a cold launch taps before ContentView exists,
+/// so the quote waits here until the view shows it).
+final class QuoteNotificationRouter: ObservableObject {
+    static let shared = QuoteNotificationRouter()
+    @Published var openQuote: Quote?
+
+    /// The quote a notification carries (nil for notifications without one, like the "no saved quotes" messages).
+    static func quote(fromUserInfo info: [AnyHashable: Any]) -> Quote? {
+        guard let id = info["quoteID"] as? Int, let text = info["quoteText"] as? String else { return nil }
+        let author = info["quoteAuthor"] as? String
+        return Quote(
+            id: id,
+            text: text,
+            author: (author?.isEmpty ?? true) ? nil : author,
+            classification: info["quoteClassification"] as? String,
+            likes: nil
+        )
     }
 }
 
