@@ -28,6 +28,9 @@ class NotificationSchedulerService {
     public static var defaultScheduledNotificationTime: Date = Calendar.current.date(byAdding: .minute, value: 3, to: Date.now) ?? Date.now
     
     let localQuotesService: LocalQuotesService
+
+    private static let noSavedQuotesPlaceholderID = 9999999
+    private static let noCustomQuotesPlaceholderID = 9999998
     
     private init(localQuotesService: LocalQuotesService) {
         self.localQuotesService = localQuotesService
@@ -123,7 +126,7 @@ class NotificationSchedulerService {
                     // Proceed with using randomQuote as needed
                 } else {
                     // Handle case where bookmarkedQuotes is empty
-                    randomQuote = QuoteJSON(id: 9999999, text: "Please add a quote to saved by clicking the save button under a quote in the app's \"Droplets\" tab", author: "", classification: "Saved")
+                    randomQuote = QuoteJSON(id: Self.noSavedQuotesPlaceholderID, text: "Please add a quote to saved by clicking the save button under a quote in the app's \"Droplets\" tab", author: "", classification: "Saved")
                     content.title = "Quote Droplet: No Saved Quotes Added"
                     
                 }
@@ -133,7 +136,7 @@ class NotificationSchedulerService {
                     randomQuote = custom.toQuoteJSON()
                     content.title = "Quote Droplet: Your Quotes"
                 } else {
-                    randomQuote = QuoteJSON(id: 9999998, text: "Add your own quotes in the app's \"Droplets\" tab, under Custom", author: "", classification: "Custom")
+                    randomQuote = QuoteJSON(id: Self.noCustomQuotesPlaceholderID, text: "Add your own quotes in the app's \"Droplets\" tab, under Custom", author: "", classification: "Custom")
                     content.title = "Quote Droplet: No Custom Quotes Added"
                 }
             } else {
@@ -154,8 +157,16 @@ class NotificationSchedulerService {
                 content.body = "\(randomQuote.text)"
             }
             
-            // Add randomQuote's id to userInfo
-            content.userInfo = ["quoteID": randomQuote.id]
+            // Tapping the notification opens this quote's page, so it carries the quote itself. The
+            // "no saved/custom quotes" messages are placeholders without a page.
+            if randomQuote.id != Self.noSavedQuotesPlaceholderID && randomQuote.id != Self.noCustomQuotesPlaceholderID {
+                content.userInfo = [
+                    "quoteID": randomQuote.id,
+                    "quoteText": randomQuote.text,
+                    "quoteAuthor": randomQuote.author,
+                    "quoteClassification": randomQuote.classification,
+                ]
+            }
             
             // Calculate the trigger date for the current notification
             let trigger = UNCalendarNotificationTrigger(dateMatching: triggerDate, repeats: false)

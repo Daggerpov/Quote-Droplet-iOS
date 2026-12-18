@@ -51,9 +51,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         completionHandler([.alert, .sound, .badge])
     }
     
-    // Handle tap on the notification
+    // Handle tap on the notification: open that quote's page
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        // Handle the action triggered by the user (e.g., open a specific view)
+        if let quote = QuoteNotificationRouter.quote(fromUserInfo: response.notification.request.content.userInfo) {
+            DispatchQueue.main.async {
+                QuoteNotificationRouter.shared.openQuote = quote
+            }
+        }
         completionHandler()
     }
     

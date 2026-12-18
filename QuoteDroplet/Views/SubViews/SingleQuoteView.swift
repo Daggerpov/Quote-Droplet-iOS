@@ -205,3 +205,120 @@ extension SingleQuoteView {
         .accessibilityLabel(viewModel.isBookmarked ? "Remove from saved" : "Save")
     }
 }
+
+/// One quote on its own page, with its details (opened by tapping a quote notification; the Android app's QuoteScreen).
+@available(iOS 16.0, *)
+struct NotificationQuoteView: View {
+    @EnvironmentObject var sharedVars: SharedVarsBetweenTabs
+    @Environment(\.dismiss) private var dismiss
+    @State private var shown: Quote
+
+    init(quote: Quote) {
+        _shown = State(initialValue: quote)
+    }
+
+    private var palette: AppPalette { sharedVars.palette }
+
+    private var categoryName: String {
+        guard let classification = shown.classification, !classification.isEmpty else { return "Unknown" }
+        return classification.prefix(1).uppercased() + classification.dropFirst()
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("FROM YOUR NOTIFICATION")
+                            .font(AppFont.eyebrow)
+                            .tracking(1.4)
+                            .foregroundColor(palette.accent)
+                        Text("Your quote")
+                            .font(AppFont.screenTitle)
+                            .foregroundColor(palette.text)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, AppMetrics.screenPadding)
+
+                    // Rebuilt once the current like count arrives
+                    SingleQuoteView(quote: shown, from: .standardView)
+                        .id(shown.likes ?? -1)
+
+                    VStack(spacing: 10) {
+                        detailRow("Category", categoryName)
+                        if !shown.isCustom {
+                            detailRow("Likes", "\(shown.likes ?? 0)")
+                        }
+                        if isAuthorValid(authorGiven: shown.author), let author = shown.author {
+                            detailRow("Author", author)
+                        }
+                    }
+                    .modifier(CardStyling(padding: 20))
+                    .padding(.horizontal, AppMetrics.screenPadding)
+
+                    if isAuthorValid(authorGiven: shown.author), let author = shown.author, !shown.isCustom {
+                        NavigationLink(destination: AuthorView(quote: shown)) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.fill")
+                                Text("More quotes by \(author)")
+                                    .lineLimit(1)
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(palette.text)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(
+                                RoundedRectangle(cornerRadius: AppMetrics.controlRadius, style: .continuous)
+                                    .fill(palette.raised)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: AppMetrics.controlRadius, style: .continuous)
+                                    .stroke(palette.hairline, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .padding(.horizontal, AppMetrics.screenPadding)
+                    }
+                }
+                .padding(.vertical, 16)
+            }
+            .modifier(MainScreenBackgroundStyling())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(palette.colorScheme)
+        .onAppear {
+            sharedVars.reloadFromDefaults()
+            loadCurrentLikes()
+        }
+    }
+
+    private func detailRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top) {
+            Text(label)
+                .font(.subheadline)
+                .foregroundColor(palette.secondaryText)
+            Spacer(minLength: 16)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(palette.text)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    /// The notification only carries the text, so fetch the quote for its current like count.
+    private func loadCurrentLikes() {
+        guard !shown.isCustom, shown.id > 0 else { return }
+        APIService().getQuoteByID(id: shown.id) { quote, _ in
+            guard let quote = quote else { return }
+            DispatchQueue.main.async {
+                shown = Quote(id: shown.id, text: shown.text, author: shown.author,
+                              classification: shown.classification ?? quote.classification, likes: quote.likes)
+            }
+        }
+    }
+}
