@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject var sharedVars = SharedVarsBetweenTabs()
     @ObservedObject private var notificationRouter = QuoteNotificationRouter.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: AppTab = .droplets
     /// +1 when the last switch went to a tab further right, -1 when it went left
     @State private var tabDirection: CGFloat = 1
@@ -69,6 +70,28 @@ struct ContentView: View {
             NotificationQuoteView(quote: quote)
                 .environmentObject(sharedVars)
         }
+        // Tapping a "feedback resolved" notification opens Your feedback
+        .sheet(isPresented: $notificationRouter.showFeedbackList) {
+            NavigationStack {
+                FeedbackHistoryView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { notificationRouter.showFeedbackList = false }
+                        }
+                    }
+            }
+            .environmentObject(sharedVars)
+            .preferredColorScheme(palette.colorScheme)
+        }
+        // Check on launch and whenever the app comes back: a submission may have been resolved
+        .task {
+            FeedbackHistoryService.shared.refresh(notify: true)
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                FeedbackHistoryService.shared.refresh(notify: true)
+            }
+        }
     }
 }
 
@@ -77,6 +100,8 @@ struct ContentView: View {
 final class QuoteNotificationRouter: ObservableObject {
     static let shared = QuoteNotificationRouter()
     @Published var openQuote: Quote?
+    /// Set when a "feedback resolved" notification is tapped
+    @Published var showFeedbackList = false
 
     /// The quote a notification carries (nil for notifications without one, like the "no saved quotes" messages).
     static func quote(fromUserInfo info: [AnyHashable: Any]) -> Quote? {

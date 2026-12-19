@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E1FB0000000000000000020E /* FeedbackHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB0000000000000000020C /* FeedbackHistoryView.swift */; };
+		E1FB0000000000000000020A /* FeedbackHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB00000000000000000208 /* FeedbackHistoryService.swift */; };
+		E1FB0000000000000000020D /* FeedbackHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB0000000000000000020C /* FeedbackHistoryView.swift */; };
+		E1FB00000000000000000209 /* FeedbackHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB00000000000000000208 /* FeedbackHistoryService.swift */; };
+		E1FB00000000000000000205 /* FeedbackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB00000000000000000204 /* FeedbackStore.swift */; };
+		E1FB00000000000000000206 /* FeedbackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB00000000000000000204 /* FeedbackStore.swift */; };
+		E1FB00000000000000000201 /* StoredFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB00000000000000000200 /* StoredFeedback.swift */; };
+		E1FB00000000000000000202 /* StoredFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FB00000000000000000200 /* StoredFeedback.swift */; };
 		58C409FAC2AEF9737D7FBC0C /* Pods_QuoteDropletWidgetExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 07CE975B9D78A4874EB80AAB /* Pods_QuoteDropletWidgetExtension.framework */; };
 		659AC2C72DBC643900C55BA1 /* TopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659AC2C62DBC643900C55BA1 /* TopView.swift */; };
 		659AC2C82DBC643900C55BA1 /* TopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659AC2C62DBC643900C55BA1 /* TopView.swift */; };
@@ -168,6 +176,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		E1FB0000000000000000020C /* FeedbackHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackHistoryView.swift; sourceTree = "<group>"; };
+		E1FB00000000000000000208 /* FeedbackHistoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackHistoryService.swift; sourceTree = "<group>"; };
+		E1FB00000000000000000204 /* FeedbackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackStore.swift; sourceTree = "<group>"; };
+		E1FB00000000000000000200 /* StoredFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredFeedback.swift; sourceTree = "<group>"; };
 		07CE975B9D78A4874EB80AAB /* Pods_QuoteDropletWidgetExtension.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_QuoteDropletWidgetExtension.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		4C8BE2D0CF8DA61E79354E83 /* Pods-Quote Droplet.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Quote Droplet.release.xcconfig"; path = "Target Support Files/Pods-Quote Droplet/Pods-Quote Droplet.release.xcconfig"; sourceTree = "<group>"; };
 		593C1A394262CDDE062B3B7E /* Pods-QuoteDropletWidgetExtension.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-QuoteDropletWidgetExtension.release.xcconfig"; path = "Target Support Files/Pods-QuoteDropletWidgetExtension/Pods-QuoteDropletWidgetExtension.release.xcconfig"; sourceTree = "<group>"; };
@@ -343,6 +355,8 @@
 			isa = PBXGroup;
 			children = (
 				E1A500042EB0C00100A1B2C3 /* SubmitterIDService.swift */,
+				E1FB00000000000000000208 /* FeedbackHistoryService.swift */,
+				E1FB00000000000000000204 /* FeedbackStore.swift */,
 				DC8E76372CCDDE2800F9EB0E /* APIService */,
 				DC8E76362CCDDE0500F9EB0E /* LocalQuotesService */,
 				DC7010E32BAE654F008678CB /* NotificationSchedulerService.swift */,
@@ -355,6 +369,7 @@
 			isa = PBXGroup;
 			children = (
 				E1A500012EB0C00100A1B2C3 /* Submission.swift */,
+				E1FB00000000000000000200 /* StoredFeedback.swift */,
 				DCAB2DCC2A9FACC300A822D7 /* Quote.swift */,
 				DCC0B3652CC9B1A4002DED7A /* QuoteJSON.swift */,
 				DCC0B3822CC9FC2F002DED7A /* GoogleImageModel.swift */,
@@ -502,6 +517,7 @@
 			isa = PBXGroup;
 			children = (
 				E1A5000A2EB0C00100A1B2C3 /* SubmissionsView.swift */,
+				E1FB0000000000000000020C /* FeedbackHistoryView.swift */,
 				65C2EDEA2CF1AD0E005C637D /* TabButtonView.swift */,
 				DC5DD51D2CCDC5C400B80F5D /* SubmitButtonView.swift */,
 				DCB1DA5C2CCC64DB00D823B0 /* TimeIntervalPickerView.swift */,
@@ -541,6 +557,9 @@
 			);
 			dependencies = (
 				DC5DD5292CCDD0EE00B80F5D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				DC8E76472CCDE1F900F9EB0E /* QuoteDroplet_Tests */,
 			);
 			name = "Quote DropletTests";
 			packageProductDependencies = (
@@ -736,9 +755,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				E1A5000B2EB0C00100A1B2C3 /* SubmissionsView.swift in Sources */,
+				E1FB0000000000000000020D /* FeedbackHistoryView.swift in Sources */,
 				E1A500082EB0C00100A1B2C3 /* SubmissionsViewModel.swift in Sources */,
 				E1A500052EB0C00100A1B2C3 /* SubmitterIDService.swift in Sources */,
+				E1FB00000000000000000209 /* FeedbackHistoryService.swift in Sources */,
+				E1FB00000000000000000205 /* FeedbackStore.swift in Sources */,
 				E1A500022EB0C00100A1B2C3 /* Submission.swift in Sources */,
+				E1FB00000000000000000201 /* StoredFeedback.swift in Sources */,
 				DC890E7F2C5F211900008838 /* LocalQuotesService.swift in Sources */,
 				DCC0B3632CC9B154002DED7A /* Fonts.swift in Sources */,
 				DC2998FA2C4D9C5C0025D32E /* SingleQuoteViewModel.swift in Sources */,
@@ -801,7 +824,11 @@
 				E1A5000C2EB0C00100A1B2C3 /* SubmissionsView.swift in Sources */,
 				E1A500092EB0C00100A1B2C3 /* SubmissionsViewModel.swift in Sources */,
 				E1A500062EB0C00100A1B2C3 /* SubmitterIDService.swift in Sources */,
+				E1FB00000000000000000206 /* FeedbackStore.swift in Sources */,
+				E1FB0000000000000000020A /* FeedbackHistoryService.swift in Sources */,
 				E1A500032EB0C00100A1B2C3 /* Submission.swift in Sources */,
+				E1FB00000000000000000202 /* StoredFeedback.swift in Sources */,
+				E1FB0000000000000000020E /* FeedbackHistoryView.swift in Sources */,
 				DCC0B3932CCA11F2002DED7A /* SelectedPageEnum.swift in Sources */,
 				DC26EB952BF96FD4004CA84F /* DropletsView.swift in Sources */,
 				65C2EDEC2CF1AD11005C637D /* TabButtonView.swift in Sources */,

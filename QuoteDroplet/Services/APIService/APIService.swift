@@ -329,25 +329,60 @@ class APIService: IAPIService {
         }
     }
     
-    func sendFeedback(text: String, type: String, email: String, completion: @escaping (Bool, Error?) -> Void) {
-        var feedbackObject: [String: Any] = [
-            "text": text,
-            "type": type
-        ]
-        
-        if !email.isEmpty {
-            feedbackObject["email"] = email
+    /// The backend reads feedback as form fields (type, name, content), like the Android app and the web form;
+    /// it answers {"success": true, "id": <int>, "token": "<32 hex chars>"}.
+    func sendFeedback(text: String, type: String, email: String, completion: @escaping (FeedbackSubmitResponse?, Error?) -> Void) {
+        print("📤 API: sendFeedback - Type: \(type), Has email: \(!email.isEmpty)")
+
+        guard let url = URL(string: "\(baseUrl)/feedback") else {
+            completion(nil, NSError(domain: "InvalidURL", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid URL"]))
+            return
         }
-        
-        print("📤 API: sendFeedback - Text: \(text), Type: \(type), Email: \(email)")
-        
-        let endpoint = "feedback"
-        
-        performRequest(endpoint: endpoint, method: .post, body: feedbackObject, responseType: EmptyResponse.self) { result in
+
+        let apiType: String
+        switch type {
+        case "Bug Report": apiType = "bug"
+        case "Feature Request": apiType = "feature"
+        default: apiType = "general"
+        }
+
+        // Percent-encode everything but unreserved characters so "+", "&" and "=" in the text survive the form encoding
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let fields = [("type", apiType), ("name", String(email.prefix(100))), ("content", text)]
+        let form = fields
+            .map { "\($0.0)=\($0.1.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "")" }
+            .joined(separator: "&")
+        var request = URLRequest(url: url)
+        request.httpMethod = HTTPMethod.post.rawValue
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = form.data(using: .utf8)
+
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error = error {
+                print("❌ API Error: sendFeedback - \(error.localizedDescription)")
+                completion(nil, error)
+                return
+            }
+            guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                print("❌ API Error: sendFeedback - HTTP \(status)")
+                completion(nil, NSError(domain: "HTTPError", code: status, userInfo: nil))
+                return
+            }
+            print("✅ API Success: sendFeedback - Feedback submitted successfully")
+            // An unreadable body still means the feedback went through; there's just no token to track it with.
+            let decoded = data.flatMap { try? JSONDecoder().decode(FeedbackSubmitResponse.self, from: $0) }
+            completion(decoded ?? FeedbackSubmitResponse(success: true, id: nil, token: nil), nil)
+        }.resume()
+    }
+
+    /// POST /feedback/mine with the tokens of this device's submissions (max 50).
+    func getMyFeedback(tokens: [String], completion: @escaping ([RemoteFeedbackItem]?, Error?) -> Void) {
+        performRequest(endpoint: "feedback/mine", method: .post, body: ["tokens": tokens], responseType: [RemoteFeedbackItem].self) { result in
             switch result {
-            case .success:
-                print("✅ API Success: sendFeedback - Feedback submitted successfully")
-                completion(true, nil)
+            case .success(let items):
+                print("✅ API Success: getMyFeedback - Retrieved \(items.count) items")
+                completion(items, nil)
             case .failure(let error):
                 let nsError: NSError
                 switch error {
@@ -359,19 +394,16 @@ class APIService: IAPIService {
                     nsError = NSError(domain: "HTTPError", code: statusCode, userInfo: nil)
                 case .noData:
                     nsError = NSError(domain: "NoDataError", code: -1, userInfo: nil)
-                case .decodingError:
-                    // For sendFeedback, we don't really care about decoding errors since we expect no meaningful response
-                    print("✅ API Success: sendFeedback - Feedback submitted successfully (ignoring decoding error)")
-                    completion(true, nil)
-                    return
+                case .decodingError(let underlyingError):
+                    nsError = underlyingError as NSError
                 case .jsonParsingError(let underlyingError):
                     nsError = underlyingError as NSError
                 }
-                completion(false, nsError)
+                completion(nil, nsError)
             }
         }
     }
-    
+
     func likeQuote(quoteID: Int, completion: @escaping (Quote?, Error?) -> Void) {
         let endpoint = "quotes/\(quoteID)/like"
         sendData(endpoint: endpoint, body: [:], responseType: Quote.self, completion: completion)

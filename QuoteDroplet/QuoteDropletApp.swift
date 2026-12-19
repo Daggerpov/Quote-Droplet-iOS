@@ -53,6 +53,14 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     
     // Handle tap on the notification: open that quote's page
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        let userInfo = response.notification.request.content.userInfo
+        if userInfo["type"] as? String == FeedbackHistoryService.notificationType {
+            DispatchQueue.main.async {
+                QuoteNotificationRouter.shared.showFeedbackList = true
+            }
+            completionHandler()
+            return
+        }
         if let quote = QuoteNotificationRouter.quote(fromUserInfo: response.notification.request.content.userInfo) {
             DispatchQueue.main.async {
                 QuoteNotificationRouter.shared.openQuote = quote
