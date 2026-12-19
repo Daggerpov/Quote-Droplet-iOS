@@ -78,18 +78,31 @@ class MockAPIService: IAPIService {
     }
 
     // MARK: - Send Feedback Response
-    private var sendFeedbackResponse: (Bool, Error?)?
-    func setSendFeedbackResponse(success: Bool, error: Error?) {
-        sendFeedbackResponse = (success, error)
+    private var sendFeedbackResponse: (FeedbackSubmitResponse?, Error?)?
+    func setSendFeedbackResponse(success: Bool, error: Error?, token: String? = nil, id: Int? = nil) {
+        sendFeedbackResponse = (success ? FeedbackSubmitResponse(success: true, id: id, token: token) : nil, error)
     }
-    
+
     func sendFeedback(
         text: String,
         type: String,
         email: String,
-        completion: @escaping (Bool, (any Error)?) -> Void
+        completion: @escaping (FeedbackSubmitResponse?, (any Error)?) -> Void
     ) {
-        completion(sendFeedbackResponse?.0 ?? true, sendFeedbackResponse?.1)
+        completion(sendFeedbackResponse?.0 ?? FeedbackSubmitResponse(success: true, id: nil, token: nil), sendFeedbackResponse?.1)
+    }
+
+    // MARK: - My Feedback Response
+    private var myFeedbackResponse: ([RemoteFeedbackItem]?, Error?)?
+    func setMyFeedbackResponse(items: [RemoteFeedbackItem]?, error: Error?) {
+        myFeedbackResponse = (items, error)
+    }
+
+    func getMyFeedback(
+        tokens: [String],
+        completion: @escaping ([RemoteFeedbackItem]?, (any Error)?) -> Void
+    ) {
+        completion(myFeedbackResponse?.0 ?? [], myFeedbackResponse?.1)
     }
 
     // MARK: - Like Quote Response

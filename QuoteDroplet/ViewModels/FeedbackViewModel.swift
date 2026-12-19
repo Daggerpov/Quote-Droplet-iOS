@@ -15,18 +15,30 @@ class FeedbackViewModel: ObservableObject {
     @Published var showSubmissionInfoAlert: Bool = false
     @Published var feedbackText: String = ""
     @Published var contactEmail: String = ""
+    /// True after a successful send, so the confirmation can offer to open "Your feedback".
+    @Published var lastSubmissionSucceeded: Bool = false
     
     let apiService: IAPIService
+    let store: FeedbackStore
     
-    init(apiService: IAPIService) {
+    init(apiService: IAPIService, store: FeedbackStore = .shared) {
         self.apiService = apiService
+        self.store = store
     }
     
     func submitFeedback() -> Void {
         self.isSubmittingFeedback = true
-        apiService.sendFeedback(text: feedbackText, type: feedbackType, email: contactEmail) { [weak self] success, error in
+        let submittedText = feedbackText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let submittedType = feedbackType
+        apiService.sendFeedback(text: feedbackText, type: feedbackType, email: contactEmail) { [weak self] response, error in
             guard let self = self else { return }
+            let success = error == nil
+            self.lastSubmissionSucceeded = success
             if success {
+                // Keep the token so the submission's status can be looked up later
+                if let token = response?.token, !token.isEmpty {
+                    self.store.add(token: token, serverId: response?.id, type: submittedType, text: submittedText)
+                }
                 self.submissionMessage = "Thanks for your feedback! I appreciate you taking the time to help improve Quote Droplet."
                 self.feedbackText = ""
                 self.contactEmail = ""

@@ -26,6 +26,7 @@ struct InfoView: View {
     @Environment(\.requestReview) var requestReview
 
     @State private var showMacAlert = false
+    @State private var showFeedbackList = false
 
     private var palette: AppPalette { sharedVars.palette }
 
@@ -54,9 +55,15 @@ struct InfoView: View {
         // Both alerts live here: a legacy .alert(isPresented:) on this ancestor stopped the
         // Mac note's alert (previously attached to its button) from ever presenting
         .alert("Feedback Received", isPresented: $feedbackViewModel.showSubmissionReceivedAlert) {
+            if feedbackViewModel.lastSubmissionSucceeded {
+                Button("Your Feedback") { showFeedbackList = true }
+            }
             Button("OK", role: .cancel) {}
         } message: {
             Text(feedbackViewModel.submissionMessage)
+        }
+        .navigationDestination(isPresented: $showFeedbackList) {
+            FeedbackHistoryView()
         }
         .alert("Note for Mac Owners", isPresented: $showMacAlert) {
             Button("OK", role: .cancel) {}
@@ -109,6 +116,13 @@ extension InfoView {
                 feedbackViewModel.isSubmittingFeedback = true
             }) {
                 SettingsRowLabel(icon: "bubble.left.fill", title: "Send Feedback", subtitle: "Bugs, ideas or quote corrections") { RowChevron() }
+            }
+            .buttonStyle(PressableButtonStyle())
+            RowDivider()
+            NavigationLink {
+                FeedbackHistoryView()
+            } label: {
+                SettingsRowLabel(icon: "tray.full.fill", title: "Your Feedback", subtitle: "What you've sent and what came of it") { RowChevron() }
             }
             .buttonStyle(PressableButtonStyle())
             RowDivider()

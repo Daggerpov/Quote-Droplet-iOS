@@ -46,12 +46,20 @@ protocol IAPIService {
             Error?
         ) -> Void
     ) -> Void
+    /// On success the response carries the token the app keeps to look up this submission's status later.
     func sendFeedback(
         text: String,
         type: String,
         email: String,
         completion: @escaping (
-            Bool,
+            FeedbackSubmitResponse?,
+            Error?
+        ) -> Void
+    ) -> Void
+    func getMyFeedback(
+        tokens: [String],
+        completion: @escaping (
+            [RemoteFeedbackItem]?,
             Error?
         ) -> Void
     ) -> Void
